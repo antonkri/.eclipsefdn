@@ -744,6 +744,27 @@ orgs.newOrg('automotive.score', 'eclipse-score') {
       # Deviations from standard dependable element repository settings:
       allow_rebase_merge: true,
       allow_update_branch: true,
+      allow_auto_merge: true,
+      squash_merge_commit_title: "PR_TITLE",
+      squash_merge_commit_message: "PR_BODY",
+      # Workflows triggered by pull_request_target (GitHub blocks that event in public
+      # repos without an event policy). A policy restricts its targeted workflows to
+      # allowed_events only, so all other triggers of these workflows must be listed too.
+      actions_policies: [
+        orgs.newRepoActionsPolicy('pull_request_target') {
+          include_workflows: [
+            ".github/workflows/build_and_test_qnx.yml",
+            ".github/workflows/test_and_docs.yml",
+            ".github/workflows/pr_description.yml",
+          ],
+          allowed_events: [
+            "pull_request_target",
+            "push",
+            "merge_group",
+            "release",
+          ],
+        },
+      ],
       branch_protection_rules: [
         main_branch_protection_rule
       ],
@@ -753,6 +774,12 @@ orgs.newOrg('automotive.score', 'eclipse-score') {
               "refs/heads/main"
             ],
             required_pull_request+: default_review_rule,
+            required_status_checks+: {
+              status_checks+: [
+                # Job of .github/workflows/pr_description.yml
+                "Check PR title and description",
+              ],
+            },
             allows_force_pushes: false,
             requires_linear_history: true,
           },
@@ -788,6 +815,25 @@ orgs.newOrg('automotive.score', 'eclipse-score') {
     newInfrastructureTeamRepo('os_images', false, subcategory = "integration") {
       description: "OS Images for testing and deliveries",
       code_scanning_default_setup_enabled: true,
+      delete_branch_on_merge: true,
+      squash_merge_commit_title: "PR_TITLE",
+      squash_merge_commit_message: "PR_BODY",
+      rulesets: [
+        orgs.newRepoRuleset('main') {
+          include_refs+: [
+            "~DEFAULT_BRANCH"
+          ],
+          required_pull_request+: default_review_rule,
+          required_status_checks+: {
+            status_checks+: [
+              "ci/can-merge",
+            ],
+          },
+          required_merge_queue: orgs.newMergeQueue() {
+            merge_method: "SQUASH",
+          },
+        },
+      ],
     },
 
     newScoreRepo('score', pages = true, category = "general") {
@@ -866,7 +912,7 @@ orgs.newOrg('automotive.score', 'eclipse-score') {
       },
     },
 
-    newInfrastructureTeamRepo('tools') {
+    newInfrastructureTeamRepo('tools', pages = true) {
       description: "Home of score-tools, the new pypi based tools approach",
       code_scanning_default_setup_enabled: true,
 
@@ -1315,22 +1361,7 @@ orgs.newOrg('automotive.score', 'eclipse-score') {
       ],
     },
 
-    newInfrastructureTeamRepo('bazel-tools-cc', subcategory = "toolchains") {
-      description: "Repository for clang-tidy based static code checker",
-      code_scanning_default_setup_enabled: true,
-
-      template_repository: "eclipse-score/module_template" ,
-      environments: [
-        orgs.newEnvironment('github-pages') {
-          branch_policies+: [
-            "main"
-          ],
-          deployment_branch_policy: "selected",
-        },
-      ],
-    },
-
-    newScoreRepo('mcp-servers') {
+    newScoreRepo('mcp-servers', pages = true) {
       description: "Repository for MCP servers",
     },
 
@@ -1403,6 +1434,8 @@ orgs.newOrg('automotive.score', 'eclipse-score') {
       aliases: [
         "inc_diagnostics",
       ],
+      allow_rebase_merge: true,
+      allow_squash_merge: true,
       description: "Repository for diagnostics feature",
       rulesets: [
         orgs.newRepoRuleset('main') {
@@ -1417,9 +1450,6 @@ orgs.newOrg('automotive.score', 'eclipse-score') {
               "Docs Build mergeable",
               "License check mergeable",
             ],
-          },
-          required_merge_queue: orgs.newMergeQueue() {
-            merge_method: "SQUASH",
           },
         },
       ],
@@ -1578,6 +1608,22 @@ orgs.newOrg('automotive.score', 'eclipse-score') {
 
 
     # ---- Archived repositories ----
+
+    newInfrastructureTeamRepo('bazel-tools-cc', subcategory = "toolchains") {
+      archived: true,
+      description: "Repository for clang-tidy based static code checker",
+      code_scanning_default_setup_enabled: true,
+
+      template_repository: "eclipse-score/module_template" ,
+      environments: [
+        orgs.newEnvironment('github-pages') {
+          branch_policies+: [
+            "main"
+          ],
+          deployment_branch_policy: "selected",
+        },
+      ],
+    },
 
     newDependableElementRepo('scrample') {
       archived: true,
